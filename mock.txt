@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mock Restaurant (Editable)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background-color: #f9f9f9; margin: 0; padding: 0; }
+    header { background-color: #d35400; color: white; text-align: center; padding: 1rem; }
+    nav { display:flex; justify-content:center; background:#eee; padding:10px; flex-wrap:wrap }
+    nav button { margin:5px; padding:10px 15px; border:none; background:#d35400; color:white; cursor:pointer; border-radius:5px }
+    nav button:hover { background:#e67e22 }
+    .store-container { display:none; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:20px; padding:20px }
+    .item { background:white; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.2); padding:15px; text-align:center }
+    .item img { width:120px; height:120px; object-fit:contain; margin-bottom:10px }
+    .item button { background:#d35400; border:none; color:white; padding:10px 15px; cursor:pointer; border-radius:5px }
+    .item button:hover { background:#e67e22 }
+    .cart { background:#fff; border-top:3px solid #d35400; padding:20px; position:sticky; bottom:0 }
+    #checkoutPage { display:none; padding:20px; background:white }
+    #checkoutPage input { margin:5px 0; padding:8px; width:100% }
+    #challengeMode { display:none; padding:20px; background:#fff; border:2px solid #d35400; margin:20px; border-radius:10px }
+    #adminPanel { display:none; padding:20px; background:#fff; border:2px dashed #ccc; margin:20px; border-radius:10px }
+    label { display:block; margin-top:8px }
+    .small { font-size:0.9rem; color:#555 }
+    ul { padding-left:20px }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mock Restaurant</h1>
+    <p>Menu with pictures and words — editable. Click dishes to add them to your order.</p>
+  </header>
+
+  <nav>
+    <button onclick="showCategory('appetizers')">Appetizers</button>
+    <button onclick="showCategory('entrees')">Entrees</button>
+    <button onclick="showCategory('desserts')">Desserts</button>
+    <button onclick="showCategory('drinks')">Drinks</button>
+    <button onclick="showCategory('checkout')">Checkout</button>
+    <button onclick="startChallenge()">Challenge Mode</button>
+    <button onclick="toggleAdmin()">Add / Edit Dishes</button>
+  </nav>
+
+  <!-- Category Containers -->
+  <div id="appetizers" class="store-container"></div>
+  <div id="entrees" class="store-container"></div>
+  <div id="desserts" class="store-container"></div>
+  <div id="drinks" class="store-container"></div>
+
+  <!-- Checkout Page -->
+  <div id="checkoutPage">
+    <h2>Checkout</h2>
+    <form id="checkoutForm" onsubmit="completeOrder(event)">
+      <label>Name</label>
+      <input id="custName" type="text" placeholder="Your name" required>
+      <label>Table #</label>
+      <input id="custTable" type="text" placeholder="Table number" required>
+      <button type="submit">Place Order</button>
+    </form>
+  </div>
+
+  <!-- Challenge Mode -->
+  <div id="challengeMode">
+    <h2>Menu Challenge</h2>
+    <p id="challengeText"></p>
+    <ul id="challengeItems"></ul>
+    <p><strong>Progress:</strong> <span id="challengeProgress">0</span>/<span id="challengeTotal">0</span></p>
+    <p class="small">Tip: When the student adds a dish from the challenge list it will be checked off automatically.</p>
+  </div>
+
+  <!-- Admin Panel -->
+  <div id="adminPanel">
+    <h3>Add a new dish</h3>
+    <label>Category</label>
+    <select id="adminCategory">
+      <option value="appetizers">Appetizers</option>
+      <option value="entrees">Entrees</option>
+      <option value="desserts">Desserts</option>
+      <option value="drinks">Drinks</option>
+    </select>
+    <label>Dish Name</label>
+    <input id="adminName" type="text" placeholder="e.g. Caesar Salad">
+    <label>Price (number)</label>
+    <input id="adminPrice" type="number" step="0.01" placeholder="e.g. 7.99">
+    <label>Image URL (optional)</label>
+    <input id="adminImg" type="text" placeholder="image url (or leave blank)">
+    <label>Or Upload Image</label>
+    <input id="adminFile" type="file" accept="image/*">
+    <button onclick="addCustomItemFromAdmin()">Add Dish</button>
+  </div>
+
+  <div class="cart">
+    <h2>Order</h2>
+    <ul id="cartItems"></ul>
+    <p><strong>Total:</strong> $<span id="cartTotal">0.00</span></p>
+  </div>
+
+  <script>
+    // Menu items
+    const items = {
+      appetizers: [
+        {name:'Spring Rolls', price:5.50, img:'https://via.placeholder.com/120?text=Spring+Rolls'},
+        {name:'Garlic Bread', price:4.00, img:'https://via.placeholder.com/120?text=Garlic+Bread'},
+        {name:'Soup of the Day', price:3.75, img:'https://via.placeholder.com/120?text=Soup'}
+      ],
+      entrees: [
+        {name:'Cheeseburger', price:9.50, img:'https://via.placeholder.com/120?text=Cheeseburger'},
+        {name:'Grilled Chicken', price:11.00, img:'https://via.placeholder.com/120?text=Chicken'},
+        {name:'Veggie Pasta', price:10.25, img:'https://via.placeholder.com/120?text=Veggie+Pasta'}
+      ],
+      desserts: [
+        {name:'Chocolate Cake', price:4.50, img:'https://via.placeholder.com/120?text=Cake'},
+        {name:'Ice Cream Sundae', price:3.80, img:'https://via.placeholder.com/120?text=Sundae'}
+      ],
+      drinks: [
+        {name:'Soda', price:1.50, img:'https://via.placeholder.com/120?text=Soda'},
+        {name:'Coffee', price:2.00, img:'https://via.placeholder.com/120?text=Coffee'},
+        {name:'Juice', price:2.50, img:'https://via.placeholder.com/120?text=Juice'}
+      ]
+    };
+
+    let cart = [];
+    let total = 0;
+    let challengeList = [];
+    let challengeFound = new Set();
+
+    function renderItems() {
+      for (const category in items) {
+        const container = document.getElementById(category);
+        container.innerHTML = '';
+        items[category].forEach(product => {
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `
+            <img src="${product.img}" alt="${product.name}">
+            <h3>${product.name}</h3>
+            <p>$${product.price.toFixed(2)}</p>
+            <button onclick="addToCart('${escapeJs(product.name)}', ${product.price})">Add to Order</button>
+          `;
+          container.appendChild(div);
+        });
+      }
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\"/g, '\\"');
+    }
+
+    function showCategory(category) {
+      document.querySelectorAll('.store-container').forEach(div => div.style.display = 'none');
+      document.getElementById('checkoutPage').style.display = 'none';
+      document.getElementById('challengeMode').style.display = 'none';
+      document.getElementById('adminPanel').style.display = 'none';
+      if (category === 'checkout') {
+        document.getElementById('checkoutPage').style.display = 'block';
+      } else if (items[category]) {
+        document.getElementById(category).style.display = 'grid';
+      }
+    }
+
+    function addToCart(item, price) {
+      cart.push({item, price});
+      total += Number(price);
+      updateCart();
+      checkChallenge(item);
+    }
+
+    function updateCart() {
+      const cartList = document.getElementById('cartItems');
+      cartList.innerHTML = '';
+      cart.forEach((entry, idx) => {
+        const li = document.createElement('li');
+        li.textContent = `${entry.item} - $${entry.price.toFixed(2)}`;
+        const rm = document.createElement('button');
+        rm.textContent = 'Remove';
+        rm.style.marginLeft = '10px';
+        rm.onclick = () => { removeFromCart(idx); };
+        li.appendChild(rm);
+        cartList.appendChild(li);
+      });
+      document.getElementById('cartTotal').textContent = total.toFixed(2);
+    }
+
+    function removeFromCart(index) {
+      total -= cart[index].price;
+      cart.splice(index, 1);
+      updateCart();
+    }
+
+    function completeOrder(e) {
+      e.preventDefault();
+      const name = document.getElementById('custName').value.trim();
+      const table = document.getElementById('custTable').value.trim();
+      const summary = `Order for ${name} (Table ${table})\nDishes:\n${cart.map(c => `- ${c.item} ($${c.price.toFixed(2)})`).join('\n')}\nTotal: $${total.toFixed(2)}`;
+      alert(summary);
+      cart = [];
+      total = 0;
+      updateCart();
+      document.getElementById('checkoutForm').reset();
+      showCategory('appetizers');
+    }
+
+    function startChallenge() {
+      document.querySelectorAll('.store-container').forEach(div => div.style.display = 'none');
+      document.getElementById('checkoutPage').style.display = 'none';
+      document.getElementById('adminPanel').style.display = 'none';
+
+      const flat = [];
+      for (const cat in items) items[cat].forEach(i => flat.push(i.name));
+      const count = Math.min(flat.length, 3);
+      challengeList = [];
+      challengeFound = new Set();
+      while (challengeList.length < count) {
+        const pick = flat[Math.floor(Math.random() * flat.length)];
+        if (!challengeList.includes(pick)) challengeList.push(pick);
+      }
+
+      const listEl = document.getElementById('challengeItems');
+      listEl.innerHTML = '';
+      challengeList.forEach(name => {
+        const li = document.createElement('li');
+        li.textContent = name;
+        li.setAttribute('data-name', name);
+        listEl.appendChild(li);
+      });
+      document.getElementById('challengeText').textContent = `Find and order these ${challengeList.length} dish(es):`;
+      document.getElementById('challengeProgress').textContent = '0';
+      document.getElementById('challengeTotal').textContent = String(challengeList.length);
+      document.getElementById('challengeMode').style.display = 'block';
+    }
+
+    function checkChallenge(itemName) {
+      if (challengeList.includes(itemName) && !challengeFound.has(itemName)) {
+        challengeFound.add(itemName);
+        const lis = document.querySelectorAll('#challengeItems li');
+        lis.forEach(li => {
+          if (li.getAttribute('data-name') === itemName) {
+            li.style.textDecoration = 'line-through';
+            li.style.opacity = '0.6';
+          }
+        });
+        document.getElementById('challengeProgress').textContent = String(challengeFound.size);
+        if (challengeFound.size === challengeList.length) {
+          setTimeout(() => alert('Challenge complete! Great job!'), 100);
+        }
+      }
+    }
+
+    function toggleAdmin() {
+      const el = document.getElementById('adminPanel');
+      el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+      document.querySelectorAll('.store-container').forEach(div => div.style.display = 'none');
+      document.getElementById('checkoutPage').style.display = 'none';
+      document.getElementById('challengeMode').style.display = 'none';
+    }
+
+    function addCustomItemFromAdmin() {
+      const cat = document.getElementById('adminCategory').value;
+      const name = document.getElementById('adminName').value.trim();
+      const price = parseFloat(document.getElementById('adminPrice').value);
+      let img = document.getElementById('adminImg').value.trim();
+      const file = document.getElementById('adminFile').files[0];
+
+      if (!name || Number.isNaN(price)) {
+        alert('Please enter a valid dish name and price.');
+        return;
+      }
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          addCustomItem(cat, name, price, e.target.result);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        addCustomItem(cat, name, price, img || 'https://via.placeholder.com/120?text=Food');
+      }
+
+      document.getElementById('adminName').value = '';
+      document.getElementById('adminPrice').value = '';
+      document.getElementById('adminImg').value = '';
+      document.getElementById('adminFile').value = '';
+      showCategory(cat);
+    }
+
+    function addCustomItem(category, name, price, img) {
+      if (!items[category]) items[category] = [];
+      items[category].push({ name, price: Number(price), img });
+      renderItems();
+    }
+
+    renderItems();
+    showCategory('appetizers');
+  </script>
+</body>
+</html>
